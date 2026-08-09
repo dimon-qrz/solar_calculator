@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор Топології Сонячного Масиву</title>
+    <!-- Chart.js для графіків -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --accent-color: #38bdf8;
+            --accent-green: #22c55e;
+            --accent-orange: #f97316;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 360px 1fr;
+            gap: 20px;
+        }
+
+        .panel {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+        }
+
+        h2, h3 {
+            margin-top: 0;
+            color: var(--accent-color);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+        }
+
+        .form-group {
+            margin-bottom: 14px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 8px 12px;
+            background-color: #0f172a;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: #fff;
+            box-sizing: border-box;
+            font-size: 0.95rem;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .metric-card {
+            background: #0f172a;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid var(--accent-color);
+        }
+
+        .metric-card.warning {
+            border-left-color: var(--accent-orange);
+        }
+
+        .metric-card.success {
+            border-left-color: var(--accent-green);
+        }
+
+        .metric-value {
+            font-size: 1.4rem;
+            font-weight: bold;
+            margin-top: 4px;
+        }
+
+        .metric-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        /* Візуальна схема топології */
+        .topology-view {
+            background: #0f172a;
+            border-radius: 8px;
+            padding: 20px;
+            overflow-x: auto;
+            margin-bottom: 20px;
+            min-height: 250px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .string-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+            background: rgba(255, 255, 255, 0.02);
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px dashed var(--border-color);
+        }
+
+        .pv-module {
+            width: 50px;
+            height: 80px;
+            background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%);
+            border: 2px solid var(--accent-color);
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.7rem;
+            position: relative;
+            margin: 0 5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .pv-module::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent 49%, #334155 50%, transparent 51%),
+                        linear-gradient(0deg, transparent 49%, #334155 50%, transparent 51%);
+            background-size: 100% 33%, 50% 100%;
+            opacity: 0.4;
+        }
+
+        .wire-link {
+            width: 15px;
+            height: 2px;
+            background-color: var(--accent-green);
+        }
+
+        .busbar {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+            background: rgba(56, 189, 248, 0.1);
+            border-left: 3px solid var(--accent-color);
+            margin-left: 15px;
+            font-size: 0.8rem;
+        }
+
+        .charts-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .chart-box {
+            background: #0f172a;
+            padding: 15px;
+            border-radius: 8px;
+            height: 300px;
+        }
+
+        @media (max-width: 1024px) {
+            .container { grid-template-columns: 1fr; }
+            .charts-container { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Бокова панель параметрів -->
+    <div class="panel">
+        <h2>Параметри Системи</h2>
+        
+        <h3>1. Характеристики Панелі (STC)</h3>
+        <div class="form-group">
+            <label>Потужність Pmp (Вт):</label>
+            <input type="number" id="pmp" value="450" step="5">
+        </div>
+        <div class="form-group">
+            <label>Напруга Vmp (В):</label>
+            <input type="number" id="vmp" value="41.5" step="0.1">
+        </div>
+        <div class="form-group">
+            <label>Струм Imp (А):</label>
+            <input type="number" id="imp" value="10.84" step="0.01">
+        </div>
+        <div class="form-group">
+            <label>Напруга хол. ходу Voc (В):</label>
+            <input type="number" id="voc" value="49.2" step="0.1">
+        </div>
+
+        <h3>2. Конфігурація Топології</h3>
+        <div class="form-group">
+            <label>Послідовно у Стрінгу (N, шт):</label>
+            <input type="number" id="series" value="4" min="1" max="30">
+        </div>
+        <div class="form-group">
+            <label>Паралельно Стрінгів (M, шт):</label>
+            <input type="number" id="parallel" value="2" min="1" max="10">
+        </div>
+
+        <h3>3. Кабельна Траса DC</h3>
+        <div class="form-group">
+            <label>Довжина кабелю в один бік (м):</label>
+            <input type="number" id="cableLength" value="25" min="1">
+        </div>
+        <div class="form-group">
+            <label>Переріз кабелю (мм²):</label>
+            <select id="cableCross">
+                <option value="4">4 мм²</option>
+                <option value="6" selected>6 мм²</option>
+                <option value="10">10 мм²</option>
+                <option value="16">16 мм²</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Матеріал провідника:</label>
+            <select id="cableMat">
+                <option value="57">Мідь (Cu)</option>
+                <option value="35">Алюміній (Al)</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Основне вікно аналітики та схеми -->
+    <div>
+        <!-- Зведені метрики -->
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-label">Загальна Потужність</div>
+                <div class="metric-value" id="resPower">0 кВт</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Робоча Напруга (Vmp)</div>
+                <div class="metric-value" id="resVoltage">0 В</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Робочий Струм (Imp)</div>
+                <div class="metric-value" id="resCurrent">0 А</div>
+            </div>
+            <div class="metric-card" id="dropCard">
+                <div class="metric-label">Падіння Напруги в DC</div>
+                <div class="metric-value" id="resDrop">0 В (0%)</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Потужність на Вході Інвертора</div>
+                <div class="metric-value" id="resInvPower">0 кВт</div>
+            </div>
+        </div>
+
+        <!-- Схема Топології -->
+        <div class="panel" style="margin-bottom: 20px;">
+            <h3>Візуальна Топологія Підключення Масиву</h3>
+            <div class="topology-view" id="topologyContainer">
+                <!-- Динамічна схема генерується через JS -->
+            </div>
+        </div>
+
+        <!-- Графіки аналізу -->
+        <div class="charts-container">
+            <div class="chart-box">
+                <canvas id="powerChart"></canvas>
+            </div>
+            <div class="chart-box">
+                <canvas id="dropChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let powerChartInst = null;
+    let dropChartInst = null;
+
+    function calculate() {
+        // Зчитування параметрів
+        const pmp = parseFloat(document.getElementById('pmp').value) || 0;
+        const vmp = parseFloat(document.getElementById('vmp').value) || 0;
+        const imp = parseFloat(document.getElementById('imp').value) || 0;
+        const voc = parseFloat(document.getElementById('voc').value) || 0;
+        
+        const series = parseInt(document.getElementById('series').value) || 1;
+        const parallel = parseInt(document.getElementById('parallel').value) || 1;
+        
+        const length = parseFloat(document.getElementById('cableLength').value) || 0;
+        const cross = parseFloat(document.getElementById('cableCross').value) || 1;
+        const sigma = parseFloat(document.getElementById('cableMat').value) || 57;
+
+        // Базові розрахунки
+        const totalPanels = series * parallel;
+        const totalPmp = (totalPanels * pmp) / 1000; // кВт
+        const arrayVmp = series * vmp;
+        const arrayVoc = series * voc;
+        const arrayImp = parallel * imp;
+
+        // Розрахунок втрат у кабелі DC
+        // DeltaU = (2 * L * I) / (sigma * S)
+        const vDrop = (2 * length * arrayImp) / (sigma * cross);
+        const vDropPercent = arrayVmp > 0 ? (vDrop / arrayVmp) * 100 : 0;
+        const pLoss = vDrop * arrayImp; // Вт втрат
+        const netPower = totalPmp - (pLoss / 1000);
+
+        // Оновлення текстових результатів
+        document.getElementById('resPower').innerText = `${totalPmp.toFixed(2)} кВт (${totalPanels} шт)`;
+        document.getElementById('resVoltage').innerText = `${arrayVmp.toFixed(1)} В (Voc: ${arrayVoc.toFixed(1)}В)`;
+        document.getElementById('resCurrent').innerText = `${arrayImp.toFixed(2)} А`;
+        document.getElementById('resDrop').innerText = `${vDrop.toFixed(2)} В (${vDropPercent.toFixed(2)}%)`;
+        document.getElementById('resInvPower').innerText = `${netPower.toFixed(2)} кВт`;
+
+        // Статус втрат
+        const dropCard = document.getElementById('dropCard');
+        if (vDropPercent > 2.0) {
+            dropCard.className = 'metric-card warning';
+        } else if (vDropPercent <= 1.0) {
+            dropCard.className = 'metric-card success';
+        } else {
+            dropCard.className = 'metric-card';
+        }
+
+        // Рендеринг схеми та графіків
+        renderTopology(series, parallel);
+        updateCharts(series, parallel, pmp, vmp, imp, length, sigma);
+    }
+
+    function renderTopology(series, parallel) {
+        const container = document.getElementById('topologyContainer');
+        container.innerHTML = '';
+
+        const maxDisplaySeries = Math.min(series, 8); // Обмеження для компактності
+        const maxDisplayParallel = Math.min(parallel, 5);
+
+        for (let p = 0; p < maxDisplayParallel; p++) {
+            const row = document.createElement('div');
+            row.className = 'string-row';
+
+            for (let s = 0; s < maxDisplaySeries; s++) {
+                const pv = document.createElement('div');
+                pv.className = 'pv-module';
+                pv.innerHTML = `<span style="z-index: 2;">PV</span>`;
+                row.appendChild(pv);
+
+                if (s < maxDisplaySeries - 1) {
+                    const wire = document.createElement('div');
+                    wire.className = 'wire-link';
+                    row.appendChild(wire);
+                }
+            }
+
+            if (series > maxDisplaySeries) {
+                const dots = document.createElement('span');
+                dots.style.margin = '0 10px';
+                dots.innerText = `... +${series - maxDisplaySeries}`;
+                row.appendChild(dots);
+            }
+
+            container.appendChild(row);
+        }
+
+        if (parallel > maxDisplayParallel) {
+            const dotsP = document.createElement('div');
+            dotsP.innerText = `... ще ${parallel - maxDisplayParallel} паралельних стрінгів`;
+            dotsP.style.color = 'var(--text-muted)';
+            container.appendChild(dotsP);
+        }
+
+        // Підключення до шини
+        const bus = document.createElement('div');
+        bus.className = 'busbar';
+        bus.innerHTML = `<strong>Збірне DC Поле</strong><br>Вхід на Інвертор: ${series * 41.5}В / ${(parallel * 10.84).toFixed(1)}А`;
+        container.appendChild(bus);
+    }
+
+    function updateCharts(series, parallel, pmp, vmp, imp, length, sigma) {
+        // 1. Графік: Залежність напруги та струму від кількості панелей у стрінгу
+        const seriesLabels = [];
+        const voltageData = [];
+        const currentData = [];
+
+        for (let s = 1; s <= 15; s++) {
+            seriesLabels.push(`${s} послідовно`);
+            voltageData.push(s * vmp);
+            currentData.push(parallel * imp);
+        }
+
+        if (powerChartInst) powerChartInst.destroy();
+        const ctx1 = document.getElementById('powerChart').getContext('2d');
+        powerChartInst = new Chart(ctx1, {
+            type: 'line',
+            data: {
+                labels: seriesLabels,
+                datasets: [
+                    { label: 'Напруга Vmp (В)', data: voltageData, borderColor: '#38bdf8', yAxisID: 'y' },
+                    { label: 'Струм Imp (А)', data: currentData, borderColor: '#f97316', borderDash: [5, 5], yAxisID: 'y1' }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { title: { display: true, text: 'Електрична Характеристика Стрінга', color: '#fff' } },
+                scales: {
+                    x: { ticks: { color: '#94a3b8' } },
+                    y: { type: 'linear', position: 'left', ticks: { color: '#38bdf8' } },
+                    y1: { type: 'linear', position: 'right', ticks: { color: '#f97316' }, grid: { drawOnChartArea: false } }
+                }
+            }
+        });
+
+        // 2. Графік: Втрати напруги від перерізу кабелю
+        const sections = [2.5, 4, 6, 10, 16, 25];
+        const arrayImp = parallel * imp;
+        const arrayVmp = series * vmp;
+        const dropData = sections.map(s => {
+            const drop = (2 * length * arrayImp) / (sigma * s);
+            return arrayVmp > 0 ? ((drop / arrayVmp) * 100).toFixed(2) : 0;
+        });
+
+        if (dropChartInst) dropChartInst.destroy();
+        const ctx2 = document.getElementById('dropChart').getContext('2d');
+        dropChartInst = new Chart(ctx2, {
+            type: 'bar',
+            data: {
+                labels: sections.map(s => `${s} мм²`),
+                datasets: [{
+                    label: 'Падіння напруги (%)',
+                    data: dropData,
+                    backgroundColor: dropData.map(v => v > 2.0 ? '#f97316' : '#22c55e')
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { title: { display: true, text: 'Втрати в Кабелі залежно від Перерізу', color: '#fff' } },
+                scales: {
+                    x: { ticks: { color: '#94a3b8' } },
+                    y: { ticks: { color: '#94a3b8' }, title: { display: true, text: 'Втрати %', color: '#94a3b8' } }
+                }
+            }
+        });
+    }
+
+    // Прив'язка подій
+    const inputs = document.querySelectorAll('input, select');
+    inputs.forEach(input => input.addEventListener('input', calculate));
+
+    // Первинний розрахунок при завантаженні
+    calculate();
+</script>
+</body>
+
+<!-- Авторський блок -->
+<div class="author-footer">
+    🛠️ Створено за ініціативи Dima Lasun з застосуванням джеміні.<br>
+    Моя група в FB «Ремонт електрообладнання»: 
+    <a href="https://facebook.com/groups/3145673675685047" target="_blank" rel="noopener noreferrer">facebook.com/groups/3145673675685047</a>
+</div> </html>
